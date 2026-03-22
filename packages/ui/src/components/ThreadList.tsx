@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import type { Thread, Folder } from "@stratosapp/core";
 import { basename } from "../utils/path";
 
@@ -191,6 +192,7 @@ function ThreadRow({
     x: number;
     y: number;
   } | null>(null);
+  const committedRef = useRef(false);
 
   useEffect(() => {
     if (!isEditing) setEditValue(thread.title);
@@ -198,18 +200,19 @@ function ThreadRow({
 
   useEffect(() => {
     if (isEditing) {
+      committedRef.current = false;
       inputRef.current?.focus();
       inputRef.current?.select();
     }
   }, [isEditing]);
 
   const commitRename = () => {
+    if (committedRef.current) return;
+    committedRef.current = true;
     const trimmed = editValue.trim();
     setIsEditing(false);
     if (trimmed && trimmed !== thread.title) {
       onRenameThread?.(thread.id, trimmed);
-    } else {
-      setEditValue(thread.title);
     }
   };
 
@@ -273,7 +276,6 @@ function ThreadRow({
           className="flex-1 truncate"
           onDoubleClick={(e) => {
             e.stopPropagation();
-            setEditValue(thread.title);
             setIsEditing(true);
           }}
         >
@@ -325,17 +327,18 @@ function ThreadRow({
           </svg>
         </button>
       )}
-      {contextMenu && (
-        <ThreadContextMenu
-          position={contextMenu}
-          onRename={() => {
-            setEditValue(thread.title);
-            setIsEditing(true);
-          }}
-          onDelete={() => setConfirmDelete(thread.id)}
-          onClose={() => setContextMenu(null)}
-        />
-      )}
+      {contextMenu &&
+        createPortal(
+          <ThreadContextMenu
+            position={contextMenu}
+            onRename={() => {
+              setIsEditing(true);
+            }}
+            onDelete={() => setConfirmDelete(thread.id)}
+            onClose={() => setContextMenu(null)}
+          />,
+          document.body,
+        )}
     </div>
   );
 }
