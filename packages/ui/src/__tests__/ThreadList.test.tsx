@@ -146,4 +146,89 @@ describe("ThreadList", () => {
     );
     expect(screen.getByText("Threads")).toBeInTheDocument();
   });
+
+  it("shows context menu on right-click", async () => {
+    const user = userEvent.setup();
+    const folders = [makeFolder("f1", "proj", "/proj")];
+    const threads = [makeThread("a", "Alpha", "/proj")];
+    render(
+      <ThreadList
+        {...baseProps}
+        threads={threads}
+        folders={folders}
+        activeThreadId={null}
+      />,
+    );
+    await user.pointer({
+      keys: "[MouseRight]",
+      target: screen.getByText("Alpha"),
+    });
+    expect(screen.getByText("Rename")).toBeInTheDocument();
+    expect(screen.getByText("Delete")).toBeInTheDocument();
+  });
+
+  it("enters edit mode when Rename is clicked in context menu", async () => {
+    const user = userEvent.setup();
+    const folders = [makeFolder("f1", "proj", "/proj")];
+    const threads = [makeThread("a", "Alpha", "/proj")];
+    render(
+      <ThreadList
+        {...baseProps}
+        threads={threads}
+        folders={folders}
+        activeThreadId={null}
+      />,
+    );
+    await user.pointer({
+      keys: "[MouseRight]",
+      target: screen.getByText("Alpha"),
+    });
+    await user.click(screen.getByText("Rename"));
+    const input = screen.getByDisplayValue("Alpha");
+    expect(input).toBeInTheDocument();
+    expect(input.tagName).toBe("INPUT");
+  });
+
+  it("commits rename on Enter", async () => {
+    const onRename = vi.fn();
+    const user = userEvent.setup();
+    const folders = [makeFolder("f1", "proj", "/proj")];
+    const threads = [makeThread("a", "Alpha", "/proj")];
+    render(
+      <ThreadList
+        {...baseProps}
+        onRenameThread={onRename}
+        threads={threads}
+        folders={folders}
+        activeThreadId={null}
+      />,
+    );
+    await user.dblClick(screen.getByText("Alpha"));
+    const input = screen.getByDisplayValue("Alpha");
+    await user.clear(input);
+    await user.type(input, "Beta{Enter}");
+    expect(onRename).toHaveBeenCalledWith("a", "Beta");
+  });
+
+  it("cancels rename on Escape", async () => {
+    const onRename = vi.fn();
+    const user = userEvent.setup();
+    const folders = [makeFolder("f1", "proj", "/proj")];
+    const threads = [makeThread("a", "Alpha", "/proj")];
+    render(
+      <ThreadList
+        {...baseProps}
+        onRenameThread={onRename}
+        threads={threads}
+        folders={folders}
+        activeThreadId={null}
+      />,
+    );
+    await user.dblClick(screen.getByText("Alpha"));
+    const input = screen.getByDisplayValue("Alpha");
+    await user.clear(input);
+    await user.type(input, "Beta{Escape}");
+    expect(onRename).not.toHaveBeenCalled();
+    expect(screen.getByText("Alpha")).toBeInTheDocument();
+  });
 });

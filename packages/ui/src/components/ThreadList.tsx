@@ -53,10 +53,62 @@ interface Props {
   onRemoveFolder: (folderId: string) => void;
   onToggleFolderCollapsed: (folderId: string, collapsed: boolean) => void;
   onDeleteThread: (threadId: string) => void;
+  onRenameThread?: (threadId: string, title: string) => void;
   runningThreadIds: string[];
   threadNotifications: Map<string, string>;
   pendingPermissionThreadIds?: Set<string>;
   draftThreadIds?: Set<string>;
+}
+
+function ThreadContextMenu({
+  position,
+  onRename,
+  onDelete,
+  onClose,
+}: {
+  position: { x: number; y: number };
+  onRename: () => void;
+  onDelete: () => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [onClose]);
+
+  return (
+    <div
+      ref={ref}
+      className="fixed z-50 bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-lg py-1 min-w-[120px]"
+      style={{ left: position.x, top: position.y }}
+    >
+      <button
+        onClick={(e) => {
+          e.stopPropagation();
+          onRename();
+          onClose();
+        }}
+        className="w-full text-left px-3 py-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--border)] transition-colors"
+      >
+        Rename
+      </button>
+      <button
+        onClick={(e) => {
+          e.stopPropagation();
+          onDelete();
+          onClose();
+        }}
+        className="w-full text-left px-3 py-1.5 text-xs text-[var(--text-secondary)] hover:text-red-400 hover:bg-[var(--border)] transition-colors"
+      >
+        Delete
+      </button>
+    </div>
+  );
 }
 
 function FolderMenu({
@@ -103,6 +155,7 @@ function ThreadRow({
   confirmDelete,
   onThreadClick,
   onDeleteThread,
+  onRenameThread,
   setConfirmDelete,
 }: {
   thread: Thread;
@@ -112,9 +165,34 @@ function ThreadRow({
   confirmDelete: string | null;
   onThreadClick: (id: string) => void;
   onDeleteThread: (id: string) => void;
+  onRenameThread?: (id: string, title: string) => void;
   setConfirmDelete: (id: string | null) => void;
 }) {
   const isDeleting = confirmDelete === thread.id;
+  const [isEditing, setIsEditing] = useState(false);
+  const [editValue, setEditValue] = useState(thread.title);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (isEditing) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  }, [isEditing]);
+
+  const commitRename = () => {
+    const trimmed = editValue.trim();
+    setIsEditing(false);
+    if (trimmed && trimmed !== thread.title) {
+      onRenameThread?.(thread.id, trimmed);
+    } else {
+      setEditValue(thread.title);
+    }
+  };
 
   return (
     <div
@@ -123,7 +201,11 @@ function ThreadRow({
           ? "bg-[var(--border)] text-[var(--text-primary)]"
           : "text-[var(--text-control)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
       }`}
-      onClick={() => onThreadClick(thread.id)}
+      onClick={() => !isEditing && onThreadClick(thread.id)}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        setContextMenu({ x: e.clientX, y: e.clientY });
+      }}
     >
       {status && (
         <div className="flex items-center gap-1.5 flex-shrink-0">
@@ -151,7 +233,34 @@ function ThreadRow({
           />
         </svg>
       )}
-      <span className="flex-1 truncate">{thread.title}</span>
+      {isEditing ? (
+        <input
+          ref={inputRef}
+          value={editValue}
+          onChange={(e) => setEditValue(e.target.value)}
+          onBlur={commitRename}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commitRename();
+            if (e.key === "Escape") {
+              setEditValue(thread.title);
+              setIsEditing(false);
+            }
+          }}
+          onClick={(e) => e.stopPropagation()}
+          className="flex-1 min-w-0 bg-[var(--bg-surface)] border border-[var(--border)] rounded px-1 py-0 text-sm text-[var(--text-primary)] outline-none focus:border-blue-500"
+        />
+      ) : (
+        <span
+          className="flex-1 truncate"
+          onDoubleClick={(e) => {
+            e.stopPropagation();
+            setEditValue(thread.title);
+            setIsEditing(true);
+          }}
+        >
+          {thread.title}
+        </span>
+      )}
       {isDeleting ? (
         <div
           className="flex items-center gap-1"
@@ -197,6 +306,17 @@ function ThreadRow({
           </svg>
         </button>
       )}
+      {contextMenu && (
+        <ThreadContextMenu
+          position={contextMenu}
+          onRename={() => {
+            setEditValue(thread.title);
+            setIsEditing(true);
+          }}
+          onDelete={() => setConfirmDelete(thread.id)}
+          onClose={() => setContextMenu(null)}
+        />
+      )}
     </div>
   );
 }
@@ -211,6 +331,7 @@ export function ThreadList({
   onRemoveFolder,
   onToggleFolderCollapsed,
   onDeleteThread,
+  onRenameThread,
   runningThreadIds,
   threadNotifications,
   pendingPermissionThreadIds,
@@ -408,6 +529,7 @@ export function ThreadList({
                             confirmDelete={confirmDelete}
                             onThreadClick={onThreadClick}
                             onDeleteThread={onDeleteThread}
+                            onRenameThread={onRenameThread}
                             setConfirmDelete={setConfirmDelete}
                           />
                         );

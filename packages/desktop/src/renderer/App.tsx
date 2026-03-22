@@ -323,6 +323,14 @@ function AppInner(): React.ReactElement {
     [deleteThread],
   );
 
+  const handleRenameThread = useCallback(
+    async (id: string, title: string) => {
+      await threadsBridge.update(id, { title });
+      await refreshThreads();
+    },
+    [threadsBridge, refreshThreads],
+  );
+
   const handleSend = useCallback(
     async (prompt: string, images?: ImageAttachment[]) => {
       let threadId = activeThreadId;
@@ -720,6 +728,7 @@ function AppInner(): React.ReactElement {
             }}
             onToggleFolderCollapsed={handleToggleFolderCollapsed}
             onDeleteThread={handleDeleteThread}
+            onRenameThread={handleRenameThread}
             onToggleSidebar={toggleSidebar}
             onSettingsClick={() => setShowSettingsDialog(true)}
             runningThreadIds={runningThreadIds}
