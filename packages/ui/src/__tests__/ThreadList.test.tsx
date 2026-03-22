@@ -231,4 +231,26 @@ describe("ThreadList", () => {
     expect(onRename).not.toHaveBeenCalled();
     expect(screen.getByText("Alpha")).toBeInTheDocument();
   });
+
+  it("commits rename on blur", async () => {
+    const onRename = vi.fn();
+    const user = userEvent.setup();
+    const folders = [makeFolder("f1", "proj", "/proj")];
+    const threads = [makeThread("a", "Alpha", "/proj")];
+    render(
+      <ThreadList
+        {...baseProps}
+        onRenameThread={onRename}
+        threads={threads}
+        folders={folders}
+        activeThreadId={null}
+      />,
+    );
+    await user.dblClick(screen.getByText("Alpha"));
+    const input = screen.getByDisplayValue("Alpha");
+    await user.clear(input);
+    await user.type(input, "Gamma");
+    await user.tab();
+    expect(onRename).toHaveBeenCalledWith("a", "Gamma");
+  });
 });

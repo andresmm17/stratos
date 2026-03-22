@@ -74,18 +74,33 @@ function ThreadContextMenu({
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const handler = (e: MouseEvent) => {
+    const handleMouseDown = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) onClose();
     };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    const handleScroll = () => onClose();
+    document.addEventListener("mousedown", handleMouseDown);
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("scroll", handleScroll, true);
+    return () => {
+      document.removeEventListener("mousedown", handleMouseDown);
+      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("scroll", handleScroll, true);
+    };
   }, [onClose]);
+
+  const MENU_HEIGHT = 64;
+  const MENU_WIDTH = 120;
+  const clampedX = Math.min(position.x, window.innerWidth - MENU_WIDTH);
+  const clampedY = Math.min(position.y, window.innerHeight - MENU_HEIGHT);
 
   return (
     <div
       ref={ref}
       className="fixed z-50 bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-lg py-1 min-w-[120px]"
-      style={{ left: position.x, top: position.y }}
+      style={{ left: clampedX, top: clampedY }}
     >
       <button
         onClick={(e) => {
@@ -176,6 +191,10 @@ function ThreadRow({
     x: number;
     y: number;
   } | null>(null);
+
+  useEffect(() => {
+    if (!isEditing) setEditValue(thread.title);
+  }, [thread.title, isEditing]);
 
   useEffect(() => {
     if (isEditing) {
